@@ -2,9 +2,9 @@ package net.trueog.staffauth.service.oauth
 
 import io.micronaut.context.annotation.Value
 import jakarta.inject.Singleton
-import net.trueog.staffauth.client.MinecraftClient
 import net.trueog.staffauth.model.Role
 import net.trueog.staffauth.repository.UserRepository
+import net.trueog.staffauth.service.MinecraftProfileService
 import sh.ory.hydra.api.OAuth2Api
 import sh.ory.hydra.model.AcceptOAuth2ConsentRequest
 import sh.ory.hydra.model.AcceptOAuth2ConsentRequestSession
@@ -18,7 +18,7 @@ import java.util.*
 class ConsentService(
     private val oAuth2Api: OAuth2Api,
     private val userRepository: UserRepository,
-    private val minecraftClient: MinecraftClient
+    private val minecraftProfileService: MinecraftProfileService
 ) {
     @Value($$"${hydra.remember-duration}")
     lateinit var rememberDuration: Duration
@@ -39,7 +39,7 @@ class ConsentService(
             if (consentRequest.requestedScope?.contains("roles") == true) put("roles", arrayOf(user.role))
             if (consentRequest.requestedScope?.contains("roles") == true && user.role in GITEA_ROLES) put("gitea_role", user.role)
             if (consentRequest.requestedScope?.contains("profile") == true) {
-                val name = minecraftClient.getByUuid(user.minecraftUuid)?.name ?: "Unknown username"
+                val name = minecraftProfileService.getByUuid(user.minecraftUuid)?.name ?: "Unknown username"
                 put("name", name)
                 put("preferred_username", name)
                 put("picture", "https://minotar.net/helm/${user.minecraftUuid.toString().replace("-", "")}.png")

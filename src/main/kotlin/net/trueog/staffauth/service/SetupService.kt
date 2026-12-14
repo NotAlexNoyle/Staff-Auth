@@ -3,7 +3,6 @@ package net.trueog.staffauth.service
 import com.github.benmanes.caffeine.cache.Caffeine
 import dev.samstevens.totp.secret.SecretGenerator
 import jakarta.inject.Singleton
-import net.trueog.staffauth.client.MinecraftClient
 import net.trueog.staffauth.dto.TotpSetupDto
 import net.trueog.staffauth.dto.setup.DetailsDto
 import net.trueog.staffauth.exception.IncorrectTotpCodeException
@@ -26,7 +25,7 @@ class SetupService(
     private val ipCheckerStub: IpCheckerGrpcKt.IpCheckerCoroutineStub,
     private val totpService: TotpService,
     private val secretGenerator: SecretGenerator,
-    private val minecraftClient: MinecraftClient
+    private val minecraftProfileService: MinecraftProfileService
 ) {
     /** Maps setup token to [SetupStage]. */
     val setupStageMap = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(20)).build<String, SetupStage>()
@@ -98,7 +97,7 @@ class SetupService(
 
         // If the user can't be found, that must mean the user was deleted, and as such, the invite is invalid
         val minecraftUuid = userRepository.findById(userId)?.minecraftUuid ?: throw InvalidInviteException()
-        val minecraftProfileDto = minecraftClient.getByUuid(minecraftUuid)
+        val minecraftProfileDto = minecraftProfileService.getByUuid(minecraftUuid)
 
         val (_, qrCode) = totpService.generateTotp(secret, minecraftProfileDto?.name ?: throw IllegalStateException())
 

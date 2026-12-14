@@ -3,7 +3,6 @@ package net.trueog.staffauth.service
 import io.micronaut.security.authentication.Authentication
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.map
-import net.trueog.staffauth.client.MinecraftClient
 import net.trueog.staffauth.dto.admin.CreateUserDto
 import net.trueog.staffauth.dto.admin.UpdateUserDto
 import net.trueog.staffauth.dto.admin.UserDto
@@ -21,23 +20,23 @@ import net.trueog.staffauth.service.oauth.SessionRevocationService
 class UserService(
     private val userRepository: UserRepository,
     private val formerUserRepository: FormerUserRepository,
-    private val minecraftClient: MinecraftClient,
+    private val minecraftProfileService: MinecraftProfileService,
     private val sessionRevocationService: SessionRevocationService
 ) {
     fun list() = userRepository.findAllOrderById().map {
-        val username = minecraftClient.getByUuid(it.minecraftUuid)?.name
+        val username = minecraftProfileService.getByUuid(it.minecraftUuid)?.name
         UserDto.fromEntity(it, username)
     }
 
     suspend fun get(id: Long) = userRepository.findById(id)?.let {
-        val username = minecraftClient.getByUuid(it.minecraftUuid)?.name
+        val username = minecraftProfileService.getByUuid(it.minecraftUuid)?.name
         UserDto.fromEntity(it, username)
     }
 
     suspend fun create(createUserDto: CreateUserDto): UserDto {
         if (userRepository.findByMinecraftUuid(createUserDto.minecraftUuid) != null) throw DuplicateMinecraftUuidException()
         val username =
-            minecraftClient.getByUuid(createUserDto.minecraftUuid)?.name ?: throw InvalidMinecraftUuidException()
+            minecraftProfileService.getByUuid(createUserDto.minecraftUuid)?.name ?: throw InvalidMinecraftUuidException()
         // Someone added again gets back the UUID apps know them by, unless another user somehow holds it
         val formerUuid = formerUserRepository.findById(createUserDto.minecraftUuid)?.uuid
             ?.takeIf { userRepository.findByUuid(it) == null }
@@ -63,7 +62,7 @@ class UserService(
         ) throw DuplicateMinecraftUuidException()
 
         if (updateUserDto.minecraftUuid != null) {
-            minecraftClient.getByUuid(updateUserDto.minecraftUuid) ?: throw InvalidMinecraftUuidException()
+            minecraftProfileService.getByUuid(updateUserDto.minecraftUuid) ?: throw InvalidMinecraftUuidException()
         }
 
         var updatedUser = user.copy(
@@ -79,7 +78,7 @@ class UserService(
         if (roleChanged || deactivate) revokeSessions(updatedUser)
         updatedUser = userRepository.update(updatedUser)
         if (roleChanged || deactivate) revokeSessions(updatedUser)
-        val username = minecraftClient.getByUuid(updatedUser.minecraftUuid)?.name
+        val username = minecraftProfileService.getByUuid(updatedUser.minecraftUuid)?.name
         return UserDto.fromEntity(updatedUser, username)
     }
 

@@ -6,13 +6,13 @@ import io.micronaut.context.annotation.Value
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.exceptions.HttpStatusException
 import jakarta.inject.Singleton
-import net.trueog.staffauth.client.MinecraftClient
 import net.trueog.staffauth.dto.login.LoginDataDto
 import net.trueog.staffauth.exception.IncorrectTotpCodeException
 import net.trueog.staffauth.exception.login.*
 import net.trueog.staffauth.model.LoginStage
 import net.trueog.staffauth.repository.UserRepository
 import net.trueog.staffauth.service.Argon2idPasswordEncoderService
+import net.trueog.staffauth.service.MinecraftProfileService
 import proto.IpCheckerGrpcKt
 import proto.ipCheckRequest
 import sh.ory.hydra.ApiException
@@ -27,7 +27,7 @@ import java.util.UUID
 class LoginService(
     private val oAuth2Api: OAuth2Api,
     private val userRepository: UserRepository,
-    private val minecraftClient: MinecraftClient,
+    private val minecraftProfileService: MinecraftProfileService,
     private val passwordEncoderService: Argon2idPasswordEncoderService,
     private val ipCheckerStub: IpCheckerGrpcKt.IpCheckerCoroutineStub,
     private val codeVerifier: CodeVerifier
@@ -85,7 +85,7 @@ class LoginService(
         }
 
         val minecraftProfileDto =
-            minecraftClient.getByUsername(username) ?: throw IncorrectUsernameOrPasswordException()
+            minecraftProfileService.getByUsername(username) ?: throw IncorrectUsernameOrPasswordException()
 
         val user =
             userRepository.findByMinecraftUuid(minecraftProfileDto.uuid) ?: throw IncorrectUsernameOrPasswordException()
