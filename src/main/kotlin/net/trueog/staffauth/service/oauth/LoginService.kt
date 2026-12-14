@@ -38,8 +38,8 @@ class LoginService(
 
     val totpRegex = "^\\d{6}$".toRegex()
 
-    // How long a login without "remember me" stays valid for single sign-on
-    private val shortRememberDuration: Duration = Duration.ofMinutes(15)
+    // Without "remember me", as long as the panel's own session (Hydra's 1 h ID token)
+    private val shortRememberDuration: Duration = Duration.ofHours(1)
 
     @Value($$"${hydra.remember-duration}")
     lateinit var rememberDuration: Duration
