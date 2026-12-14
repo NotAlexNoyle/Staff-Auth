@@ -31,8 +31,8 @@ class CurrentRoleRule(private val userRepository: UserRepository) : SecurityRule
         val uuid = runCatching { UUID.fromString(authentication.attributes["sub"] as? String) }.getOrNull()
         // Load the user fresh instead of trusting the token
         val user = uuid?.let { userRepository.findByUuid(it) }
-        // Deleted, deactivated or no longer holding a required role: reject, otherwise let @Secured decide
-        if (user == null || user.deactivated || user.role.name !in roles) SecurityRuleResult.REJECTED
+        // Deleted, deactivated, not set up (re-added with its old UUID) or without a required role: reject
+        if (user == null || user.deactivated || !user.isSetUp || user.role.name !in roles) SecurityRuleResult.REJECTED
         else SecurityRuleResult.UNKNOWN
     }
 

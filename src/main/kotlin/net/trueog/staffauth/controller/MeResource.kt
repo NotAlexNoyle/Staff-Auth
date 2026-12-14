@@ -17,7 +17,7 @@ class MeResource(private val userRepository: UserRepository) {
     suspend fun index(auth: Authentication): HttpResponse<Map<String, Any>> {
         val user = runCatching { UUID.fromString(auth.attributes["sub"] as? String) }.getOrNull()
             ?.let { userRepository.findByUuid(it) }
-        if (user == null || user.deactivated) return HttpResponse.unauthorized()
+        if (user == null || user.deactivated || !user.isSetUp) return HttpResponse.unauthorized()
         return HttpResponse.ok(auth.attributes + ("roles" to listOf(user.role.name)))
     }
 }

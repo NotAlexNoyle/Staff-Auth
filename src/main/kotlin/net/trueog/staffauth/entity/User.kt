@@ -17,7 +17,8 @@ data class User(
     @field:Id
     @field:GeneratedValue(GeneratedValue.Type.AUTO)
     var id: Long? = null,
-    @field:AutoPopulated
+    // Random unless set before saving (a former user's UUID, see UserService.create)
+    @field:AutoPopulated(skipIfPresent = true)
     var uuid: UUID? = null
 ) {
     @Transient
