@@ -19,7 +19,7 @@ class LogoutRequestController(
     private val sessionRevocationService: SessionRevocationService
 ) {
     @Post
-    fun accept(@Body logoutDto: LogoutDto): String {
+    suspend fun accept(@Body logoutDto: LogoutDto): String {
         val logoutRequest = oAuth2Api.getOAuth2LogoutRequest(logoutDto.logoutChallenge)
         logoutRequest.subject?.takeIf { it.isNotBlank() }?.let { sessionRevocationService.revokeAll(it) }
         return oAuth2Api.acceptOAuth2LogoutRequest(logoutDto.logoutChallenge).redirectTo

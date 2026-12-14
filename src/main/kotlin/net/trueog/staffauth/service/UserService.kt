@@ -98,5 +98,5 @@ class UserService(
         return deleted
     }
 
-    private fun revokeSessions(user: User) = sessionRevocationService.revokeAll(user.uuid.toString())
+    private suspend fun revokeSessions(user: User) = sessionRevocationService.revokeAll(user.uuid.toString())
 }

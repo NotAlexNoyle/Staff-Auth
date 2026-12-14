@@ -10,13 +10,17 @@ import io.micronaut.web.router.RouteAttributes
 import jakarta.inject.Singleton
 import kotlinx.coroutines.reactor.mono
 import net.trueog.staffauth.repository.UserRepository
+import net.trueog.staffauth.service.oauth.SessionRevocationService
 import org.reactivestreams.Publisher
 import java.util.*
 
 // Re-checks the database on every request to a role-protected route so demotions take effect at once
 // The panel session is Hydra's ID token in a cookie, whose roles stay frozen until it expires
 @Singleton
-class CurrentRoleRule(private val userRepository: UserRepository) : SecurityRule<HttpRequest<*>> {
+class CurrentRoleRule(
+    private val userRepository: UserRepository,
+    private val sessionRevocationService: SessionRevocationService
+) : SecurityRule<HttpRequest<*>> {
     // Run just before Micronaut's @Secured rule, which still checks the roles in the token afterwards
     override fun getOrder(): Int = SecuredAnnotationRule.ORDER - 1
 
@@ -31,8 +35,10 @@ class CurrentRoleRule(private val userRepository: UserRepository) : SecurityRule
         val uuid = runCatching { UUID.fromString(authentication.attributes["sub"] as? String) }.getOrNull()
         // Load the user fresh instead of trusting the token
         val user = uuid?.let { userRepository.findByUuid(it) }
-        // Deleted, deactivated, not set up (re-added with its old UUID) or without a required role: reject
-        if (user == null || user.deactivated || !user.isSetUp || user.role.name !in roles) SecurityRuleResult.REJECTED
+        // Deleted, deactivated, not set up (re-added with its old UUID), without a required role or signed out: reject
+        if (user == null || user.deactivated || !user.isSetUp || user.role.name !in roles ||
+            sessionRevocationService.isRevoked(authentication)
+        ) SecurityRuleResult.REJECTED
         else SecurityRuleResult.UNKNOWN
     }
 
