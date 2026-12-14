@@ -26,6 +26,10 @@ micronaut:
             - openid
             - profile
             - roles
+  http:
+    client:
+      # Cloudflare or the router drops idle connections, and reusing a dropped one fails the request
+      connection-pool-idle-timeout: 60s
   caches:
     minecraft-profiles:
       charset: UTF-8
