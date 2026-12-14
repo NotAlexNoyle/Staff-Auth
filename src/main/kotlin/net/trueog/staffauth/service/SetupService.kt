@@ -13,9 +13,11 @@ import net.trueog.staffauth.exception.setup.InvalidTotpCodeLengthException
 import net.trueog.staffauth.model.SetupStage
 import net.trueog.staffauth.repository.InviteRepository
 import net.trueog.staffauth.repository.UserRepository
+import net.trueog.staffauth.service.oauth.LoginService
 import proto.IpCheckerGrpcKt
 import proto.ipCheckRequest
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 @Singleton
 class SetupService(
@@ -73,7 +75,7 @@ class SetupService(
         // If the user can't be found, that must mean the user was deleted, and as such, the invite is invalid
         val user = userRepository.findById(setupStage.userId) ?: throw InvalidInviteException()
 
-        val reply = ipCheckerStub.checkIp(ipCheckRequest {
+        val reply = ipCheckerStub.withDeadlineAfter(LoginService.CHECK_DEADLINE_SECONDS, TimeUnit.SECONDS).checkIp(ipCheckRequest {
             this.uuid = user.minecraftUuid.toString()
         })
         val valid = reply.ip == ip

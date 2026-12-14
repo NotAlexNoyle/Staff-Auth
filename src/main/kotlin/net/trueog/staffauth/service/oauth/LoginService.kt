@@ -22,6 +22,7 @@ import sh.ory.hydra.model.OAuth2LoginRequest
 import sh.ory.hydra.model.RejectOAuth2Request
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 @Singleton
 class LoginService(
@@ -111,7 +112,7 @@ class LoginService(
             val response = oAuth2Api.rejectOAuth2LoginRequest(loginChallenge, RejectOAuth2Request())
             throw UnrecoverableException(response.redirectTo)
         }
-        val reply = ipCheckerStub.checkIp(ipCheckRequest {
+        val reply = ipCheckerStub.withDeadlineAfter(CHECK_DEADLINE_SECONDS, TimeUnit.SECONDS).checkIp(ipCheckRequest {
             this.uuid = user.minecraftUuid.toString()
         })
         val valid = reply.ip == ip
@@ -178,5 +179,10 @@ class LoginService(
             throw DifferentIpException(response.redirectTo)
         }
         return Pair(loginStage, loginRequest)
+    }
+
+    companion object {
+        // The plugin gives up after a minute; this only ends a call that would otherwise hang
+        const val CHECK_DEADLINE_SECONDS = 70L
     }
 }
