@@ -44,10 +44,11 @@ class LoginService(
     @Value($$"${hydra.remember-duration}")
     lateinit var rememberDuration: Duration
 
-    suspend fun loginData(loginChallenge: String): LoginDataDto = when (loginStageMap.getIfPresent(loginChallenge)) {
-        is LoginStage.AwaitingMinecraftCheck -> LoginDataDto(false, null, "MINECRAFT_CHECK")
-        is LoginStage.AwaitingTotp -> LoginDataDto(false, null, "TOTP")
-        is LoginStage.AwaitingAccept -> LoginDataDto(false, null, "ACCEPT")
+    /** @return the login data, and the subject when the login was skipped (single sign-on) and so accepted */
+    suspend fun loginData(loginChallenge: String): Pair<LoginDataDto, String?> = when (loginStageMap.getIfPresent(loginChallenge)) {
+        is LoginStage.AwaitingMinecraftCheck -> LoginDataDto(false, null, "MINECRAFT_CHECK") to null
+        is LoginStage.AwaitingTotp -> LoginDataDto(false, null, "TOTP") to null
+        is LoginStage.AwaitingAccept -> LoginDataDto(false, null, "ACCEPT") to null
         null -> {
             try {
                 val loginRequest = oAuth2Api.getOAuth2LoginRequest(loginChallenge)
@@ -61,9 +62,9 @@ class LoginService(
                         loginRequest.challenge,
                         AcceptOAuth2LoginRequest().subject(loginRequest.subject)
                     )
-                    LoginDataDto(true, response.redirectTo, null)
+                    LoginDataDto(true, response.redirectTo, null) to loginRequest.subject
                 } else {
-                    LoginDataDto(false, null, "CREDENTIALS")
+                    LoginDataDto(false, null, "CREDENTIALS") to null
                 }
             } catch (_: ApiException) {
                 throw InvalidLoginChallengeException()
@@ -138,7 +139,8 @@ class LoginService(
         loginStageMap.put(loginChallenge, LoginStage.AwaitingAccept(loginStage.userId, ip))
     }
 
-    suspend fun accept(loginChallenge: String, rememberMe: Boolean, ip: String): String {
+    /** @return where the browser goes next, and the subject who signed in */
+    suspend fun accept(loginChallenge: String, rememberMe: Boolean, ip: String): Pair<String, String> {
         val (loginStage, loginRequest) = validateRequest<LoginStage.AwaitingAccept>(loginChallenge, ip, oAuth2Api)
 
         val user = userRepository.findById(loginStage.userId)
@@ -154,7 +156,7 @@ class LoginService(
                 .rememberFor(if (rememberMe) rememberDuration.seconds else shortRememberDuration.seconds)
         )
         loginStageMap.invalidate(loginChallenge)
-        return response.redirectTo
+        return response.redirectTo to user.uuid.toString()
     }
 
     inline fun <reified T : LoginStage> validateRequest(

@@ -21,6 +21,7 @@ import net.trueog.staffauth.exception.TooManyRequestsException
 import net.trueog.staffauth.exception.login.*
 import net.trueog.staffauth.model.LoginStage
 import net.trueog.staffauth.service.oauth.LoginService
+import net.trueog.staffauth.service.oauth.SignOutCookieService
 import sh.ory.hydra.ApiException
 
 @Controller("/login")
@@ -28,10 +29,14 @@ import sh.ory.hydra.ApiException
 class LoginController(
     private val loginService: LoginService,
     private val clientAddressResolver: HttpClientAddressResolver,
+    private val signOutCookieService: SignOutCookieService,
 ) {
     @Post("/data")
-    suspend fun loginData(@Body loginDataRequestDto: LoginDataRequestDto): LoginDataDto =
-        loginService.loginData(loginDataRequestDto.loginChallenge)
+    suspend fun loginData(@Body loginDataRequestDto: LoginDataRequestDto): HttpResponse<LoginDataDto> {
+        val (loginData, subject) = loginService.loginData(loginDataRequestDto.loginChallenge)
+        // A skipped login (single sign-on) signs in too
+        return HttpResponse.ok(loginData).apply { subject?.let { cookie(signOutCookieService.issue(it)) } }
+    }
 
     @Post("/credentials")
     suspend fun credentials(@Body credentialsDto: CredentialsDto, request: HttpRequest<*>): HttpResponse<Unit> {
@@ -55,9 +60,8 @@ class LoginController(
     suspend fun totp(@Body totpDto: TotpDto, request: HttpRequest<*>): HttpResponse<String> {
         val ip = clientAddressResolver.resolve(request) ?: return HttpResponse.badRequest()
         loginService.totp(totpDto.loginChallenge, totpDto.code, ip)
-        val redirectUrl =
-            loginService.accept(totpDto.loginChallenge, totpDto.rememberMe, ip)
-        return HttpResponse.ok(redirectUrl)
+        val (redirectUrl, subject) = loginService.accept(totpDto.loginChallenge, totpDto.rememberMe, ip)
+        return HttpResponse.ok(redirectUrl).cookie(signOutCookieService.issue(subject))
     }
 
     @Error(exception = IncorrectUsernameOrPasswordException::class)

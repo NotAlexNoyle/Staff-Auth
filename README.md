@@ -18,3 +18,9 @@ Run the server binary with `--initialSetup.adminUuid=your-uuid-here --initialSet
 - Set `micronaut.server.client-address-header` (e.g. `X-Forwarded-For`) and have the proxy overwrite it. The Minecraft IP check uses it.
 - Set `micronaut.server.host-resolution.protocol-header: X-Forwarded-Proto` so the OAuth `redirect_uri` is `https://`.
 - Don't use `micronaut.server.context-path`, the OAuth login/callback routes ignore it. Strip the prefix in the proxy instead and also proxy `/oauth/` to Staff-Auth.
+
+## Signing out
+Signing out of Staff-Auth, or of any app whose sign-out goes to Hydra's logout, ends the person's sessions in every app.
+- Set Hydra's `urls.post_logout_redirect` to this server's `/logout` (behind the proxy, e.g. `https://staff-auth.example/api/logout`).
+- Every sign-in sets an HttpOnly cookie, `__Host-staffauth_signout`, valid for 90 days, as long as the apps' sessions. It names the person and is signed with a key derived from `micronaut.security.oauth2.clients.staffauth.client-secret`. `/logout` ends the sessions of the person it names, even after the 15-minute (or remember-me) sign-in session has ended and when the app sends no `id_token_hint`. The cookie cannot sign anyone in.
+- Apps notice the ended sessions through their revoked tokens.
