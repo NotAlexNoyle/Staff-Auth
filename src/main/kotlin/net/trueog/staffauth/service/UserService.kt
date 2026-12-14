@@ -21,7 +21,8 @@ class UserService(
     private val userRepository: UserRepository,
     private val formerUserRepository: FormerUserRepository,
     private val minecraftProfileService: MinecraftProfileService,
-    private val sessionRevocationService: SessionRevocationService
+    private val sessionRevocationService: SessionRevocationService,
+    private val minecraftAccessService: MinecraftAccessService
 ) {
     fun list() = userRepository.findAllOrderById().map {
         val username = minecraftProfileService.getByUuid(it.minecraftUuid)?.name
@@ -42,6 +43,7 @@ class UserService(
             ?.takeIf { userRepository.findByUuid(it) == null }
         val user = userRepository.save(createUserDto.toEntity().copy(uuid = formerUuid))
         formerUserRepository.deleteById(createUserDto.minecraftUuid)
+        minecraftAccessService.send()
         return UserDto.fromEntity(user, username)
     }
 
@@ -77,7 +79,7 @@ class UserService(
         // Revoke before the write so a Hydra failure aborts it, and after so nothing accepted in between survives
         if (roleChanged || deactivate) revokeSessions(updatedUser)
         updatedUser = userRepository.update(updatedUser)
-        if (roleChanged || deactivate) revokeSessions(updatedUser)
+        if (roleChanged || deactivate) revokeSessions(updatedUser) else minecraftAccessService.send()
         val username = minecraftProfileService.getByUuid(updatedUser.minecraftUuid)?.name
         return UserDto.fromEntity(updatedUser, username)
     }

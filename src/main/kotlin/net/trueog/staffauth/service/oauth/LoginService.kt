@@ -12,7 +12,9 @@ import net.trueog.staffauth.exception.login.*
 import net.trueog.staffauth.model.LoginStage
 import net.trueog.staffauth.repository.UserRepository
 import net.trueog.staffauth.service.Argon2idPasswordEncoderService
+import net.trueog.staffauth.service.MinecraftAccessService
 import net.trueog.staffauth.service.MinecraftProfileService
+import org.slf4j.LoggerFactory
 import proto.IpCheckerGrpcKt
 import proto.ipCheckRequest
 import sh.ory.hydra.ApiException
@@ -21,6 +23,7 @@ import sh.ory.hydra.model.AcceptOAuth2LoginRequest
 import sh.ory.hydra.model.OAuth2LoginRequest
 import sh.ory.hydra.model.RejectOAuth2Request
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -31,13 +34,16 @@ class LoginService(
     private val minecraftProfileService: MinecraftProfileService,
     private val passwordEncoderService: Argon2idPasswordEncoderService,
     private val ipCheckerStub: IpCheckerGrpcKt.IpCheckerCoroutineStub,
-    private val codeVerifier: CodeVerifier
+    private val codeVerifier: CodeVerifier,
+    private val minecraftAccessService: MinecraftAccessService
 ) {
     val loginStageMap = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofMinutes(5))
         .build<String, LoginStage>()
 
     val totpRegex = "^\\d{6}$".toRegex()
+
+    private val log = LoggerFactory.getLogger(LoginService::class.java)
 
     // Without "remember me", as long as the panel's own session (Hydra's 1 h ID token)
     private val shortRememberDuration: Duration = Duration.ofHours(1)
@@ -150,13 +156,19 @@ class LoginService(
             throw UnrecoverableException(response.redirectTo)
         }
 
+        val duration = if (rememberMe) rememberDuration else shortRememberDuration
+        val acceptedFrom = Instant.now()
         val response = oAuth2Api.acceptOAuth2LoginRequest(
             loginRequest.challenge,
             // Always remember the login for single sign-on, briefly when unticked, never 0 (Hydra's default lifespan)
-            AcceptOAuth2LoginRequest().subject(user.uuid.toString()).remember(true)
-                .rememberFor(if (rememberMe) rememberDuration.seconds else shortRememberDuration.seconds)
+            AcceptOAuth2LoginRequest().subject(user.uuid.toString()).remember(true).rememberFor(duration.seconds)
         )
         loginStageMap.invalidate(loginChallenge)
+        try {
+            minecraftAccessService.signedIn(user, loginStage.ip, duration, acceptedFrom)
+        } catch (e: Exception) {
+            log.error("Could not record the Minecraft sign-in of {}", user.uuid, e)
+        }
         return response.redirectTo to user.uuid.toString()
     }
 

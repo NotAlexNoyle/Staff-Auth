@@ -3,6 +3,7 @@ package net.trueog.staffauth.service.oauth
 import io.micronaut.security.authentication.Authentication
 import jakarta.inject.Singleton
 import net.trueog.staffauth.repository.SessionRevocationRepository
+import net.trueog.staffauth.service.MinecraftAccessService
 import sh.ory.hydra.api.OAuth2Api
 import java.time.Instant
 import java.util.*
@@ -11,7 +12,8 @@ import java.util.*
 @Singleton
 class SessionRevocationService(
     private val oAuth2Api: OAuth2Api,
-    private val sessionRevocationRepository: SessionRevocationRepository
+    private val sessionRevocationRepository: SessionRevocationRepository,
+    private val minecraftAccessService: MinecraftAccessService
 ) {
     /** Login sessions (single sign-on) and consent sessions (the apps' tokens). */
     suspend fun revokeAll(subject: String) {
@@ -19,7 +21,10 @@ class SessionRevocationService(
             oAuth2Api.revokeOAuth2LoginSessions(subject, null)
             oAuth2Api.revokeOAuth2ConsentSessions(subject, null, null, true)
         } finally {
-            uuidOf(subject)?.let { sessionRevocationRepository.upsert(it, Instant.now()) }
+            uuidOf(subject)?.let {
+                sessionRevocationRepository.upsert(it, Instant.now())
+                minecraftAccessService.signedOut(it)
+            }
         }
     }
 
