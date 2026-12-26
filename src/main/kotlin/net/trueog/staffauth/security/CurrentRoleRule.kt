@@ -31,11 +31,11 @@ class CurrentRoleRule(
             .filter { it !in NOT_ROLES }
         // Not role-protected, or nobody signed in: leave the decision to the other rules
         if (roles.isEmpty() || authentication == null) return@mono SecurityRuleResult.UNKNOWN
-        // The token's subject is the user's Staff-Auth UUID
+        // The token's subject is the user's Minecraft UUID
         val uuid = runCatching { UUID.fromString(authentication.attributes["sub"] as? String) }.getOrNull()
         // Load the user fresh instead of trusting the token
-        val user = uuid?.let { userRepository.findByUuid(it) }
-        // Deleted, deactivated, not set up (re-added with its old UUID), without a required role or signed out: reject
+        val user = uuid?.let { userRepository.findByMinecraftUuid(it) }
+        // Deleted, deactivated, not set up (re-added), without a required role or signed out: reject
         if (user == null || user.deactivated || !user.isSetUp || user.role.name !in roles ||
             sessionRevocationService.isRevoked(authentication)
         ) SecurityRuleResult.REJECTED

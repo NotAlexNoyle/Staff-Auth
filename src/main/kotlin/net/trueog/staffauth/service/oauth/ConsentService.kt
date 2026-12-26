@@ -29,7 +29,7 @@ class ConsentService(
 
     suspend fun accept(consentRequest: OAuth2ConsentRequest): URI {
         val subject = consentRequest.subject ?: throw IllegalStateException()
-        val user = userRepository.findByUuid(UUID.fromString(subject))
+        val user = userRepository.findByMinecraftUuid(UUID.fromString(subject))
         if (user == null || !user.isSetUp || user.deactivated) {
             return reject(consentRequest)
         }

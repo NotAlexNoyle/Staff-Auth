@@ -60,7 +60,7 @@ class LoginService(
             try {
                 val loginRequest = oAuth2Api.getOAuth2LoginRequest(loginChallenge)
                 if (loginRequest.skip) {
-                    val user = userRepository.findByUuid(UUID.fromString(loginRequest.subject))
+                    val user = userRepository.findByMinecraftUuid(UUID.fromString(loginRequest.subject))
                     if (user == null || !user.isSetUp || user.deactivated) {
                         val response = oAuth2Api.rejectOAuth2LoginRequest(loginChallenge, RejectOAuth2Request())
                         throw UnrecoverableException(response.redirectTo)
@@ -161,15 +161,15 @@ class LoginService(
         val response = oAuth2Api.acceptOAuth2LoginRequest(
             loginRequest.challenge,
             // Always remember the login for single sign-on, briefly when unticked, never 0 (Hydra's default lifespan)
-            AcceptOAuth2LoginRequest().subject(user.uuid.toString()).remember(true).rememberFor(duration.seconds)
+            AcceptOAuth2LoginRequest().subject(user.minecraftUuid.toString()).remember(true).rememberFor(duration.seconds)
         )
         loginStageMap.invalidate(loginChallenge)
         try {
             minecraftAccessService.signedIn(user, loginStage.ip, duration, acceptedFrom)
         } catch (e: Exception) {
-            log.error("Could not record the Minecraft sign-in of {}", user.uuid, e)
+            log.error("Could not record the Minecraft sign-in of {}", user.minecraftUuid, e)
         }
-        return response.redirectTo to user.uuid.toString()
+        return response.redirectTo to user.minecraftUuid.toString()
     }
 
     inline fun <reified T : LoginStage> validateRequest(

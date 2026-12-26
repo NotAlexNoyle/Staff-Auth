@@ -10,6 +10,6 @@ import java.util.*
 
 @R2dbcRepository(dialect = Dialect.POSTGRES)
 abstract class MinecraftSignInRepository : CoroutineCrudRepository<MinecraftSignIn, UUID> {
-    @Query("INSERT INTO minecraft_sign_ins (uuid, minecraft_uuid, ip, expires_at) VALUES (:uuid, :minecraftUuid, :ip, :expiresAt) ON CONFLICT (uuid) DO UPDATE SET minecraft_uuid = EXCLUDED.minecraft_uuid, ip = EXCLUDED.ip, expires_at = EXCLUDED.expires_at")
-    abstract suspend fun upsert(uuid: UUID, minecraftUuid: UUID, ip: String, expiresAt: Instant): Long
+    @Query("INSERT INTO minecraft_sign_ins (minecraft_uuid, ip, expires_at) VALUES (:minecraftUuid, :ip, :expiresAt) ON CONFLICT (minecraft_uuid) DO UPDATE SET ip = EXCLUDED.ip, expires_at = EXCLUDED.expires_at")
+    abstract suspend fun upsert(minecraftUuid: UUID, ip: String, expiresAt: Instant): Long
 }

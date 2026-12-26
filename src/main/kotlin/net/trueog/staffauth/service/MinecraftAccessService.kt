@@ -36,17 +36,16 @@ class MinecraftAccessService(
     private var reachable = true
 
     suspend fun signedIn(user: User, ip: String, duration: Duration, since: Instant) {
-        val uuid = user.uuid!!
-        minecraftSignInRepository.upsert(uuid, user.minecraftUuid, ip, Instant.now().plus(duration))
+        minecraftSignInRepository.upsert(user.minecraftUuid, ip, Instant.now().plus(duration))
         // A revocation since the sign-in began ends it, also one that finished before it was recorded
-        if (sessionRevocationRepository.findById(uuid)?.revokedAt?.let { it >= since } == true) {
-            minecraftSignInRepository.deleteById(uuid)
+        if (sessionRevocationRepository.findById(user.minecraftUuid)?.revokedAt?.let { it >= since } == true) {
+            minecraftSignInRepository.deleteById(user.minecraftUuid)
         }
         send()
     }
 
-    suspend fun signedOut(uuid: UUID) {
-        minecraftSignInRepository.deleteById(uuid)
+    suspend fun signedOut(minecraftUuid: UUID) {
+        minecraftSignInRepository.deleteById(minecraftUuid)
         send()
     }
 
@@ -68,12 +67,10 @@ class MinecraftAccessService(
 
     companion object {
         fun staffList(users: List<User>, signIns: List<MinecraftSignIn>, now: Instant): StaffList {
-            val byUser = signIns.associateBy { it.uuid }
+            val byUser = signIns.associateBy { it.minecraftUuid }
             return staffList {
                 users.forEach { user ->
-                    val signIn = byUser[user.uuid]?.takeIf {
-                        user.isSetUp && !user.deactivated && it.minecraftUuid == user.minecraftUuid && it.expiresAt > now
-                    }
+                    val signIn = byUser[user.minecraftUuid]?.takeIf { user.isSetUp && !user.deactivated && it.expiresAt > now }
                     members += staffMember {
                         uuid = user.minecraftUuid.toString()
                         if (signIn != null) {

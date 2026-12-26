@@ -26,4 +26,4 @@ Signing out of Staff-Auth, or of any app whose sign-out goes to Hydra's logout, 
 - Apps notice the ended sessions through their revoked tokens.
 
 ## Removing users
-Deactivating a user pauses their access; reactivating restores it. Deleting a user keeps their Staff-Auth UUID (the subject apps know them by) with their Minecraft account, so adding the same Minecraft account again gives it back and the person finds their old app accounts. It is kept with the Minecraft account the user has when deleted, so correct a wrong Minecraft account before deleting.
+Deactivating a user pauses their access; reactivating restores it. Apps know a user by their Minecraft UUID, so a deleted user who is added again finds their old app accounts. A user's Minecraft UUID can't be changed; delete the user and add them again instead.

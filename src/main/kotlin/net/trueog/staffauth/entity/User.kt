@@ -16,10 +16,7 @@ data class User(
     var deactivated: Boolean,
     @field:Id
     @field:GeneratedValue(GeneratedValue.Type.AUTO)
-    var id: Long? = null,
-    // Random unless set before saving (a former user's UUID, see UserService.create)
-    @field:AutoPopulated(skipIfPresent = true)
-    var uuid: UUID? = null
+    var id: Long? = null
 ) {
     @Transient
     val isSetUp = this.email != null && this.passwordHash != null && this.totpSecret != null

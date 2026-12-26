@@ -6,4 +6,4 @@ import java.time.Instant
 import java.util.*
 
 @MappedEntity("minecraft_sign_ins")
-data class MinecraftSignIn(@field:Id var uuid: UUID, var minecraftUuid: UUID, var ip: String, var expiresAt: Instant)
+data class MinecraftSignIn(@field:Id var minecraftUuid: UUID, var ip: String, var expiresAt: Instant)

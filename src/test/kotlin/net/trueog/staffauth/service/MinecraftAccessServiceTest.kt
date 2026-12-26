@@ -12,12 +12,11 @@ class MinecraftAccessServiceTest {
     private val now = Instant.parse("2026-12-14T12:00:00Z")
 
     private fun user(deactivated: Boolean = false, setUp: Boolean = true) = User(
-        "staff@invalid", Role.DEVELOPER, UUID.randomUUID(), if (setUp) "hash" else null, "secret", deactivated,
-        uuid = UUID.randomUUID()
+        "staff@invalid", Role.DEVELOPER, UUID.randomUUID(), if (setUp) "hash" else null, "secret", deactivated
     )
 
-    private fun signIn(user: User, expiresAt: Instant = now.plusSeconds(3600), minecraftUuid: UUID = user.minecraftUuid) =
-        MinecraftSignIn(user.uuid!!, minecraftUuid, "203.0.113.7", expiresAt)
+    private fun signIn(user: User, expiresAt: Instant = now.plusSeconds(3600)) =
+        MinecraftSignIn(user.minecraftUuid, "203.0.113.7", expiresAt)
 
     private fun member(user: User, vararg signIns: MinecraftSignIn) =
         MinecraftAccessService.staffList(listOf(user), signIns.toList(), now).membersList.single()
@@ -42,11 +41,5 @@ class MinecraftAccessServiceTest {
         assertEquals("", member(deactivated, signIn(deactivated)).ip)
         val notSetUp = user(setUp = false)
         assertEquals("", member(notSetUp, signIn(notSetUp)).ip)
-    }
-
-    @Test
-    fun `a sign-in does not follow the user to another Minecraft account`() {
-        val user = user()
-        assertEquals("", member(user, signIn(user, minecraftUuid = UUID.randomUUID())).ip)
     }
 }
